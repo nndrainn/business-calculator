@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="ru" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Калькулятор кухни на заказ</title>
+
+  <!-- Шрифт Inter для чистой архитектурной типографики -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS через CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            paper: '#FAFAF8',
+            graphite: '#18181B',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      --accent: #B45309;
+      --accent-soft: rgba(180, 83, 9, 0.08);
+      --accent-border: rgba(180, 83, 9, 0.35);
+    }
+
+    body {
+      background-color: #FAFAF8;
+      color: #18181B;
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Динамические акцентные утилиты */
+    .accent-bg {
+      background-color: var(--accent);
+    }
+    .accent-bg:hover {
+      filter: brightness(0.92);
+    }
+    .accent-text {
+      color: var(--accent);
+    }
+    .accent-soft-bg {
+      background-color: var(--accent-soft);
+    }
+    .option-card {
+      transition: all 0.18s ease;
+      border: 1.5px solid #E4E4E7;
+      background-color: #FFFFFF;
+    }
+    .option-card:hover {
+      border-color: #A1A1AA;
+    }
+    .option-card.active {
+      border-color: var(--accent);
+      background-color: var(--accent-soft);
+      box-shadow: 0 4px 14px -4px rgba(24, 24, 27, 0.08);
+    }
+
+    /* Кастомный ползунок длины кухни */
+    input[type='range'].kitchen-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: #E4E4E7;
+      outline: none;
+    }
+    input[type='range'].kitchen-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type='range'].kitchen-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.08);
+    }
+    input[type='range'].kitchen-slider::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: 3px solid #FFFFFF;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+    }
+
+    /* Кастомный чекбокс */
+    .custom-check {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      border: 1.5px solid #D4D4D8;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+      flex-shrink: 0;
+      background: #FFFFFF;
+    }
+    .option-card.active .custom-check {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #FFFFFF;
+    }
+
+    /* Всплывающее уведомление (Toast) */
+    #toast {
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col pb-24 lg:pb-0">
+
+  <!-- ========================================================= -->
+  <!-- СКРЫТАЯ КНОПКА КАБИНЕТА ПРОДАВЦА (ВИДНА ТОЛЬКО С ?admin=1) -->
+  <!-- ========================================================= -->
+  <button
+    id="adminTriggerBtn"
+    type="button"
+    style="display: none;"
+    class="fixed top-3 right-3 z-50 inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-zinc-900 text-white text-xs font-medium shadow-lg hover:bg-zinc-800 transition"
+  >
+    <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    Генератор демо (Admin)
+  </button>
+
+  <!-- ========================================================= -->
+  <!-- КОМПАКТНАЯ ШАПКА                                          -->
+  <!-- ========================================================= -->
+  <header class="sticky top-0 z-30 bg-[#FAFAF8]/90 backdrop-blur-md border-b border-zinc-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <!-- Бренд и город -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center font-bold text-sm shrink-0 shadow-sm" id="brandInitials">
+          МК
+        </div>
+        <div class="min-w-0">
+          <div class="font-semibold text-sm sm:text-base text-zinc-900 truncate" id="headerCompanyName">
+            Мастерская Кухонь «Норд»
+          </div>
+          <div class="flex items-center gap-2 text-xs text-zinc-500">
+            <span id="headerCity" class="truncate">Екатеринбург</span>
+            <span class="text-zinc-300">•</span>
+            <span class="inline-flex items-center gap-1 font-medium text-zinc-700 whitespace-nowrap">
+              <span class="text-amber-500">★</span>
+              <span id="headerRating">4.9</span>
+              <span class="hidden sm:inline text-zinc-400 font-normal">· Яндекс Карты</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Контакты и кнопка -->
+      <div class="flex items-center gap-3 shrink-0">
+        <a
+          id="headerPhoneLink"
+          href="tel:+79990000000"
+          class="hidden md:inline-flex items-center gap-1.5 text-sm font-medium text-zinc-800 hover:text-zinc-600 transition"
+        >
+          <span id="headerPhoneText">+7 (999) 000-00-00</span>
+        </a>
+        <a
+          href="#calculator"
+          class="accent-bg text-white text-xs sm:text-sm font-medium px-4 py-2.5 rounded-xl transition shadow-sm"
+        >
+          Рассчитать кухню
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <!-- ========================================================= -->
+  <!-- ЛАКОНИЧНЫЙ HERO-БЛОК                                      -->
+  <!-- ========================================================= -->
+  <section class="pt-10 pb-8 sm:pt-14 sm:pb-12">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-zinc-200 text-xs font-medium text-zinc-600 mb-5 shadow-xs">
+          <span class="w-1.5 h-1.5 rounded-full accent-bg"></span>
+          <span id="heroBadgeText">Производство кухонь на заказ · Екатеринбург</span>
+        </div>
+
+        <h1 class="text-3xl sm:text-5xl font-bold tracking-tight text-zinc-900 leading-[1.12] mb-4">
+          Рассчитайте стоимость кухни на заказ за 60 секунд
+        </h1>
+
+        <p class="text-base sm:text-lg text-zinc-600 leading-relaxed mb-7 max-w-2xl">
+          Узнайте честный ориентир цены по вашим размерам и материалам сразу на экране — без обязательных звонков, скрытых доплат и навязчивых менеджеров.
+        </p>
+
+        <!-- 3 коротких преимущества -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+          <div class="flex items-center gap-3 bg-white border border-zinc-200/80 rounded-2xl p-3.5">
+            <div class="w-9 h-9 rounded-xl accent-soft-bg accent-text flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M3 21h18M4 21V7l8-4 8 4v14M9 21v-6h6v6" />
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm font-semibold text-zinc-900">Собственное производство</div>
+              <div class="text-xs text-zinc-500">Без наценок салонов</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 bg-white border border-zinc-200/80 rounded-2xl p-3.5">
+            <div class="w-9 h-9 rounded-xl accent-soft-bg accent-text flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M21 7.5l-9-5.25L3 7.5m18 0l-9 5.25m9-5.25v9l-9 5.25M3 7.5l9 5.25M3 7.5v9l9 5.25m0-9v9" />
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm font-semibold text-zinc-900">Бесплатный 3D-проект</div>
+              <div class="text-xs text-zinc-500">Под вашу планировку</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-3 bg-white border border-zinc-200/80 rounded-2xl p-3.5">
+            <div class="w-9 h-9 rounded-xl accent-soft-bg accent-text flex items-center justify-center shrink-0">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75L11.25 15 15 9.75m-3-7.036A11.959 11.959 0 013.598 6 11.99 11.99 0 003 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285z" />
+              </svg>
+            </div>
+            <div>
+              <div class="text-sm font-semibold text-zinc-900">Фиксация цены в договоре</div>
+              <div class="text-xs text-zinc-500">Срок <span id="heroLeadTime">от 18 рабочих дней</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- ОСНОВНОЙ БЛОК: КОНСТРУКТОР (СЛЕВА) + СМЕТА (СПРАВА)       -->
+  <!-- ========================================================= -->
+  <main id="calculator" class="flex-1 pb-16">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+
+        <!-- ЛЕВАЯ КОЛОНКА: 5 ШАГОВ КОНСТРУКТОРА -->
+        <div class="lg:col-span-7 space-y-6">
+
+          <!-- ШАГ 1: ПЛАНИРОВКА -->
+          <div class="bg-white rounded-3xl border border-zinc-200/80 p-5 sm:p-7 shadow-xs">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <span class="text-xs font-semibold uppercase tracking-wider accent-text">Шаг 1 из 5</span>
+                <h2 class="text-lg sm:text-xl font-bold text-zinc-900 mt-0.5">Выберите планировку кухни</h2>
+              </div>
+            </div>
+            <div id="layoutOptions" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              <!-- Рендерится через JS -->
+            </div>
+          </div>
+
+          <!-- ШАГ 2: ОБЩАЯ ДЛИНА ГАРНИТУРА -->
+          <div class="bg-white rounded-3xl border border-zinc-200/80 p-5 sm:p-7 shadow-xs">
+            <div class="flex flex-wrap items-end justify-between gap-2 mb-5">
+              <div>
+                <span class="text-xs font-semibold uppercase tracking-wider accent-text">Шаг 2 из 5</span>
+                <h2 class="text-lg sm:text-xl font-bold text-zinc-900 mt-0.5">Общая длина гарнитура</h2>
+                <p class="text-xs text-zinc-500 mt-1">Сумма длин всех стен, вдоль которых стоит кухня</p>
+              </div>
+              <div class="text-right">
+                <span id="lengthDisplay" class="text-3xl sm:text-4xl font-bold tracking-tight text-zinc-900">3.2</span>
+                <span class="text-lg font-medium text-zinc-500 ml-1">м</span>
+              </div>
+            </div>
+
+            <div class="mb-5">
+              <input
+                id="lengthSlider"
+                type="range"
+                min="1.8"
+                max="7.0"
+                step="0.2"
+                value="3.2"
+                class="kitchen-slider"
+              />
+              <div class="flex justify-between text-xs text-zinc-400 mt-2">
+                <span>1.8 м</span>
+                <span>3.5 м</span>
+                <span>5.2 м</span>
+                <span>7.0 м</span>
+              </div>
+            </div>
+
+            <!-- Быстрые пресеты -->
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs text-zinc-500 mr-1">Популярные размеры:</span>
+              <button type="button" data-length="2.4" class="length-preset px-3 py-1.5 rounded-xl text-xs font-medium border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 transition">2.4 м</button>
+              <button type="button" data-length="3.2" class="length-preset px-3 py-1.5 rounded-xl text-xs font-medium border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 transition">3.2 м</button>
+              <button type="button" data-length="4.2" class="length-preset px-3 py-1.5 rounded-xl text-xs font-medium border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 transition">4.2 м</button>
+              <button type="button" data-length="5.2" class="length-preset px-3 py-1.5 rounded-xl text-xs font-medium border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 transition">5.2 м</button>
+            </div>
+          </div>
+
+          <!-- ШАГ 3: ФАСАДЫ -->
+          <div class="bg-white rounded-3xl border border-zinc-200/80 p-5 sm:p-7 shadow-xs">
+            <div class="mb-4">
+              <span class="text-xs font-semibold uppercase tracking-wider accent-text">Шаг 3 из 5</span>
+              <h2 class="text-lg sm:text-xl font-bold text-zinc-900 mt-0.5">Материал фасадов</h2>
+            </div>
+            <div id="facadeOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Рендерится через JS -->
+            </div>
+          </div>
+
+          <!-- ШАГ 4: СТОЛЕШНИЦА И ФУРНИТУРА -->
+          <div class="bg-white rounded-3xl border border-zinc-200/80 p-5 sm:p-7 shadow-xs space-y-6">
+            <div>
+              <span class="text-xs font-semibold uppercase tracking-wider accent-text">Шаг 4 из 5</span>
+              <h2 class="text-lg sm:text-xl font-bold text-zinc-900 mt-0.5">Столешница и фурнитура</h2>
+            </div>
+
+            <div>
+              <h3 class="text-sm font-semibold text-zinc-800 mb-3">Столешница</h3>
+              <div id="countertopOptions" class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <!-- Рендерится через JS -->
+              </div>
+            </div>
+
+            <div class="pt-2 border-t border-zinc-100">
+              <h3 class="text-sm font-semibold text-zinc-800 mb-3">Фурнитура и механизмы</h3>
+              <div id="hardwareOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <!-- Рендерится через JS -->
+              </div>
+            </div>
+          </div>
+
+          <!-- ШАГ 5: ДОПОЛНИТЕЛЬНЫЕ ОПЦИИ -->
+          <div class="bg-white rounded-3xl border border-zinc-200/80 p-5 sm:p-7 shadow-xs">
+            <div class="mb-4">
+              <span class="text-xs font-semibold uppercase tracking-wider accent-text">Шаг 5 из 5</span>
+              <h2 class="text-lg sm:text-xl font-bold text-zinc-900 mt-0.5">Дополнительные опции</h2>
+              <p class="text-xs text-zinc-500 mt-1">Отметьте нужное — смета обновится мгновенно</p>
+            </div>
+            <div id="extraOptions" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <!-- Рендерится через JS -->
+            </div>
+          </div>
+
+        </div>
+
+        <!-- ПРАВАЯ КОЛОНКА: STICKY-КАРТОЧКА ЖИВОЙ СМЕТЫ И ФОРМА -->
+        <aside id="estimateCard" class="lg:col-span-5 lg:sticky lg:top-20">
+          <div class="bg-white rounded-3xl border border-zinc-200 shadow-sm overflow-hidden">
+            <!-- Шапка сметы -->
+            <div class="p-6 sm:p-7 border-b border-zinc-100 bg-gradient-to-b from-zinc-50/70 to-white">
+              <div class="flex items-center justify-between text-xs font-medium text-zinc-500 mb-2">
+                <span>Ориентировочная стоимость</span>
+                <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-zinc-100 text-zinc-700" id="summaryLeadTime">
+                  от 18 рабочих дней
+                </span>
+              </div>
+
+              <div class="text-2xl sm:text-3xl font-bold tracking-tight text-zinc-900" id="priceRangeDisplay">
+                от 148 000 ₽ до 170 000 ₽
+              </div>
+              <p class="text-xs text-zinc-500 mt-1.5">
+                Точная цена фиксируется после бесплатного замера и 3D-проекта
+              </p>
+
+              <!-- Детализация -->
+              <div id="summaryBreakdown" class="mt-5 pt-4 border-t border-zinc-200/70 space-y-2 text-xs sm:text-sm">
+                <!-- Рендерится через JS -->
+              </div>
+            </div>
+
+            <!-- Форма захвата заявки -->
+            <div id="leadFormContainer" class="p-6 sm:p-7">
+              <h3 class="text-base font-bold text-zinc-900 mb-1">Закрепить расчет и получить 3D-проект</h3>
+              <p class="text-xs text-zinc-500 mb-4">Пришлем подробную смету и варианты планировки в удобный мессенджер</p>
+
+              <form id="leadForm" class="space-y-3.5">
+                <div>
+                  <label for="clientName" class="block text-xs font-medium text-zinc-700 mb-1">Ваше имя</label>
+                  <input
+                    id="clientName"
+                    type="text"
+                    required
+                    placeholder="Например, Анна"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-zinc-500 bg-zinc-50/50"
+                  />
+                </div>
+
+                <div>
+                  <label for="clientPhone" class="block text-xs font-medium text-zinc-700 mb-1">Телефон</label>
+                  <input
+                    id="clientPhone"
+                    type="tel"
+                    required
+                    placeholder="+7 (999) 123-45-67"
+                    class="w-full px-3.5 py-2.5 rounded-xl border border-zinc-200 text-sm focus:outline-none focus:border-zinc-500 bg-zinc-50/50"
+                  />
+                </div>
+
+                <div>
+                  <span class="block text-xs font-medium text-zinc-700 mb-1.5">Куда отправить расчет?</span>
+                  <div class="grid grid-cols-3 gap-2" id="messengerSelector">
+                    <button type="button" data-messenger="Telegram" class="messenger-btn option-card active py-2 px-2 rounded-xl text-xs font-medium text-zinc-800 text-center">Telegram</button>
+                    <button type="button" data-messenger="WhatsApp" class="messenger-btn option-card py-2 px-2 rounded-xl text-xs font-medium text-zinc-800 text-center">WhatsApp</button>
+                    <button type="button" data-messenger="Звонок" class="messenger-btn option-card py-2 px-2 rounded-xl text-xs font-medium text-zinc-800 text-center">Звонок</button>
+                  </div>
+                </div>
+
+                <button
+                  id="submitLeadBtn"
+                  type="submit"
+                  class="w-full accent-bg text-white font-semibold text-sm py-3.5 px-4 rounded-xl shadow-sm transition mt-2"
+                >
+                  Получить смету и 3D-проект
+                </button>
+
+                <p class="text-[11px] text-zinc-400 text-center leading-snug">
+                  Нажимая кнопку, вы соглашаетесь на обработку контактных данных для подготовки расчета.
+                </p>
+              </form>
+            </div>
+
+            <!-- ЭКРАН БЛАГОДАРНОСТИ + ВАУ-ПРЕВЬЮ ДЛЯ ВЛАДЕЛЬЦА -->
+            <div id="leadSuccessContainer" class="hidden p-6 sm:p-7 space-y-5">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center shrink-0">
+                  <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" />
+                  </svg>
+                </div>
+                <div>
+                  <h3 class="text-base font-bold text-zinc-900">Расчет успешно отправлен!</h3>
+                  <p class="text-xs text-zinc-600 mt-0.5">Мы уже получили параметры вашей кухни и скоро свяжемся выбранным способом.</p>
+                </div>
+              </div>
+
+              <!-- Превью сообщения Telegram -->
+              <div class="rounded-2xl bg-[#EBF3FA] border border-[#CDE0F2] p-4">
+                <div class="flex items-center justify-between mb-2.5">
+                  <div class="flex items-center gap-1.5 text-[11px] font-semibold text-[#1D6FA5]">
+                    <svg class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24">
+                      <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm4.64 6.8c-.15 1.58-.8 5.42-1.13 7.19-.14.75-.42 1-.68 1.03-.58.05-1.02-.38-1.58-.75-.88-.58-1.38-.94-2.23-1.5-.99-.65-.35-1.01.22-1.59.15-.15 2.71-2.48 2.76-2.69.01-.03.01-.14-.07-.2-.08-.06-.19-.04-.27-.02-.12.02-1.96 1.25-5.54 3.69-.52.36-1 .53-1.42.52-.47-.01-1.37-.26-2.03-.48-.82-.27-1.47-.42-1.42-.88.03-.24.35-.49.96-.75 3.78-1.65 6.31-2.74 7.58-3.27 3.61-1.51 4.35-1.77 4.84-1.78.11 0 .35.03.5.16.13.1.17.24.18.34.01.08.02.27 0 .41z"/>
+                    </svg>
+                    Вот в таком виде заявка мгновенно прилетает в Telegram владельцу
+                  </div>
+                </div>
+                <div class="bg-white rounded-xl p-3.5 text-xs text-zinc-800 shadow-xs leading-relaxed whitespace-pre-line font-mono" id="telegramPreviewText">
+                  <!-- Заполняется через JS -->
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-2.5">
+                <a
+                  id="whatsappSendBtn"
+                  href="#"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="w-full inline-flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1ebe5d] text-white font-semibold text-sm py-3 px-4 rounded-xl transition shadow-xs"
+                >
+                  Отправить этот расчет в WhatsApp
+                </a>
+                <button
+                  id="resetFormBtn"
+                  type="button"
+                  class="w-full py-2.5 text-xs font-medium text-zinc-500 hover:text-zinc-800 transition"
+                >
+                  Изменить параметры и посчитать заново
+                </button>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- ========================================================= -->
+  <!-- КОМПАКТНЫЙ БЛОК «КАК МЫ РАБОТАЕМ» (3 ШАГА)                -->
+  <!-- ========================================================= -->
+  <section class="py-12 sm:py-16 bg-white border-t border-zinc-200/80">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6">
+      <div class="mb-8">
+        <span class="text-xs font-semibold uppercase tracking-wider accent-text">Прозрачный процесс</span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-zinc-900 mt-1">Как мы работаем</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+        <div class="p-6 rounded-3xl bg-[#FAFAF8] border border-zinc-200/70">
+          <div class="text-xs font-bold accent-text mb-3">01</div>
+          <h3 class="text-base font-bold text-zinc-900 mb-2">Точный замер и 3D-проект</h3>
+          <p class="text-sm text-zinc-600 leading-relaxed">
+            Дизайнер приезжает с образцами фасадов и столешниц, снимает лазерные размеры и готовит 3D-визуализацию с финальной сметой.
+          </p>
+        </div>
+
+        <div class="p-6 rounded-3xl bg-[#FAFAF8] border border-zinc-200/70">
+          <div class="text-xs font-bold accent-text mb-3">02</div>
+          <h3 class="text-base font-bold text-zinc-900 mb-2">Договор и производство</h3>
+          <p class="text-sm text-zinc-600 leading-relaxed">
+            Фиксируем цену и сроки в договоре. Изготавливаем гарнитур на собственном оборудовании с контролем качества каждого модуля.
+          </p>
+        </div>
+
+        <div class="p-6 rounded-3xl bg-[#FAFAF8] border border-zinc-200/70">
+          <div class="text-xs font-bold accent-text mb-3">03</div>
+          <h3 class="text-base font-bold text-zinc-900 mb-2">Доставка и чистый монтаж</h3>
+          <p class="text-sm text-zinc-600 leading-relaxed">
+            Аккуратно доставляем, собираем кухню за 1–2 дня, подключаем технику, убираем за собой упаковку и выдаем гарантию.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================= -->
+  <!-- ФУТЕР                                                     -->
+  <!-- ========================================================= -->
+  <footer class="bg-[#FAFAF8] border-t border-zinc-200/80 py-8">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-zinc-500">
+      <div>
+        <div class="font-semibold text-zinc-800 text-sm" id="footerCompanyName">Мастерская Кухонь «Норд»</div>
+        <div class="mt-1">
+          <span id="footerCity">Екатеринбург</span> ·
+          <a id="footerPhoneLink" href="tel:+79990000000" class="hover:text-zinc-800 underline decoration-zinc-300">+7 (999) 000-00-00</a>
+        </div>
+      </div>
+      <div class="text-zinc-400">
+        Интерактивный калькулятор сметы · Расчет не является публичной офертой
+      </div>
+    </div>
+  </footer>
+
+  <!-- ========================================================= -->
+  <!-- ФИКСИРОВАННАЯ НИЖНЯЯ ПЛАШКА ДЛЯ МОБИЛЬНЫХ                 -->
+  <!-- ========================================================= -->
+  <div class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-zinc-200 px-4 py-3 shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+    <div class="flex items-center justify-between gap-3">
+      <div>
+        <div class="text-[11px] text-zinc-500 leading-none">Ориентир сметы</div>
+        <div id="mobilePriceRange" class="text-sm font-bold text-zinc-900 mt-1">148 000 – 170 000 ₽</div>
+      </div>
+      <a
+        href="#estimateCard"
+        class="accent-bg text-white text-xs font-semibold px-4 py-2.5 rounded-xl shrink-0 shadow-xs"
+      >
+        К смете и форме
+      </a>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- МОДАЛЬНОЕ ОКНО: КАБИНЕТ ПРОДАВЦА / ГЕНЕРАТОР ДЕМО         -->
+  <!-- ========================================================= -->
+  <div id="adminModal" class="hidden fixed inset-0 z-50 bg-zinc-950/60 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-zinc-200">
+      <div class="sticky top-0 bg-white/95 backdrop-blur-md px-6 py-4 border-b border-zinc-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-zinc-900">Кабинет продавца · Генератор демо</h3>
+          <p class="text-xs text-zinc-500">Создайте персональную ссылку и текст для клиента с Яндекс Карт за 10 секунд</p>
+        </div>
+        <button id="closeAdminModal" type="button" class="w-8 h-8 rounded-full bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center text-zinc-600">
+          ✕
+        </button>
+      </div>
+
+      <div class="p-6 space-y-5">
+        <!-- Поля ввода -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 mb-1">Название компании с Яндекс Карт</label>
+            <input id="adminCompany" type="text" placeholder="Кухни Уют" class="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 mb-1">Город</label>
+            <input id="adminCity" type="text" placeholder="Казань" class="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 mb-1">Телефон компании</label>
+            <input id="adminPhone" type="text" placeholder="+7 (999) 111-22-33" class="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-zinc-700 mb-1">Рейтинг на Картах</label>
+            <input id="adminRating" type="text" placeholder="4.9" class="w-full px-3 py-2 rounded-xl border border-zinc-200 text-sm" />
+          </div>
+        </div>
+
+        <!-- Выбор акцента -->
+        <div>
+          <label class="block text-xs font-medium text-zinc-700 mb-2">Акцентный цвет (4 пресета)</label>
+          <div class="flex flex-wrap gap-2" id="adminColorPresets">
+            <button type="button" data-color="#B45309" class="admin-color-btn flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-200 text-xs font-medium">
+              <span class="w-3.5 h-3.5 rounded-full" style="background:#B45309"></span> Терракота
+            </button>
+            <button type="button" data-color="#1E3A5F" class="admin-color-btn flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-200 text-xs font-medium">
+              <span class="w-3.5 h-3.5 rounded-full" style="background:#1E3A5F"></span> Глубокий синий
+            </button>
+            <button type="button" data-color="#2F5233" class="admin-color-btn flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-200 text-xs font-medium">
+              <span class="w-3.5 h-3.5 rounded-full" style="background:#2F5233"></span> Шалфей / Олива
+            </button>
+            <button type="button" data-color="#18181B" class="admin-color-btn flex items-center gap-2 px-3 py-1.5 rounded-xl border border-zinc-200 text-xs font-medium">
+              <span class="w-3.5 h-3.5 rounded-full" style="background:#18181B"></span> Графит
+            </button>
+          </div>
+        </div>
+
+        <!-- Блок А: Персональная ссылка -->
+        <div class="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2">
+          <div class="text-xs font-semibold text-zinc-800">1. Персональная демо-ссылка</div>
+          <input id="generatedUrlOutput" type="text" readonly class="w-full px-3 py-2 rounded-xl bg-white border border-zinc-200 text-xs font-mono text-zinc-700" />
+          <div class="flex flex-wrap gap-2">
+            <button id="copyUrlBtn" type="button" class="px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition">
+              Скопировать ссылку
+            </button>
+            <a id="openDemoLink" href="#" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-300 text-zinc-800 text-xs font-medium hover:bg-zinc-100 transition">
+              Открыть демо ↗
+            </a>
+          </div>
+        </div>
+
+        <!-- Блок Б: Сообщение владельцу -->
+        <div class="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2">
+          <div class="text-xs font-semibold text-zinc-800">2. Готовое сообщение для WhatsApp / Telegram</div>
+          <textarea id="generatedPitchOutput" rows="5" readonly class="w-full p-3 rounded-xl bg-white border border-zinc-200 text-xs text-zinc-700 leading-relaxed"></textarea>
+          <button id="copyPitchBtn" type="button" class="px-3.5 py-2 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition">
+            Скопировать текст
+          </button>
+        </div>
+
+        <!-- Блок В: Готовый SITE_CONFIG -->
+        <div class="p-4 rounded-2xl bg-zinc-50 border border-zinc-200 space-y-2">
+          <div class="text-xs font-semibold text-zinc-800">3. Готовый SITE_CONFIG для вставки после оплаты</div>
+          <textarea id="generatedConfigOutput" rows="6" readonly class="w-full p-3 rounded-xl bg-white border border-zinc-200 text-[11px] font-mono text-zinc-700"></textarea>
+          <button id="copyConfigBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-zinc-300 text-zinc-800 text-xs font-medium hover:bg-zinc-100 transition">
+            Скопировать конфиг
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Всплывающее уведомление (вместо alert) -->
+  <div id="toast" class="fixed bottom-20 lg:bottom-6 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-zinc-900 text-white text-xs font-medium shadow-lg opacity-0 pointer-events-none translate-y-2">
+    Скопировано в буфер обмена
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- ОСНОВНОЙ СКРИПТ                                           -->
+  <!-- ========================================================= -->
+  <script>
+    // =========================================================================
+    // 1. ЕДИНЫЙ БЛОК НАСТРОЕК ШАБЛОНА (МЕНЯЙТЕ ТОЛЬКО ЭТОТ БЛОК ПОД КЛИЕНТА)
+    // =========================================================================
+    const SITE_CONFIG = {
+      companyName: 'Мастерская Кухонь «Норд»', // Название студии / производства
+      city: 'Екатеринбург',                     // Город (в именительном падеже)
+      cityIn: 'в Екатеринбурге',                // Город с предлогом (опционально)
+      phone: '+7 (999) 000-00-00',              // Контактный телефон для отображения
+      whatsapp: '79990000000',                  // Номер WhatsApp без плюса и пробелов
+      telegramUsername: 'your_manager',         // Юзернейм менеджера в Telegram без @
+      rating: '4.9',                            // Рейтинг на Яндекс Картах
+      reviewsCount: 128,                        // Количество отзывов
+      accentColor: '#B45309',                   // Акцентный цвет (по умолчанию терракотово-янтарный)
+      leadTime: 'от 18 рабочих дней',           // Срок изготовления кухни
+
+      // Тарифы и коэффициенты калькулятора (в рублях)
+      prices: {
+        // Цена за 1 погонный метр кухни по материалу фасадов
+        facades: [
+          {
+            id: 'egger',
+            name: 'ЛДСП Egger',
+            segment: 'Базовый',
+            desc: 'Австрийская плита, практичные текстуры дерева и бетона',
+            pricePerMeter: 34000,
+          },
+          {
+            id: 'mdf_film',
+            name: 'МДФ Плёнка',
+            segment: 'Оптимальный',
+            desc: 'Матовые и софт-тач покрытия, возможна фрезеровка',
+            pricePerMeter: 44000,
+          },
+          {
+            id: 'mdf_enamel',
+            name: 'МДФ Эмаль',
+            segment: 'Популярный',
+            desc: 'Идеальная покраска в любой цвет по RAL / NCS, влагостойкость',
+            pricePerMeter: 58000,
+          },
+          {
+            id: 'fenix',
+            name: 'Fenix / Шпон',
+            segment: 'Премиум',
+            desc: 'Суперматовый нано-пластик без отпечатков или натуральный шпон',
+            pricePerMeter: 72000,
+          },
+        ],
+
+        // Коэффициент сложности планировки
+        layouts: [
+          { id: 'straight', name: 'Прямая', factor: 1.0 },
+          { id: 'corner', name: 'Угловая', factor: 1.08 },
+          { id: 'u_shape', name: 'П-образная', factor: 1.15 },
+          { id: 'island', name: 'С островом', factor: 1.25 },
+        ],
+
+        // Доплата за 1 погонный метр столешницы
+        countertops: [
+          { id: 'hpl', name: 'HPL пластик', desc: 'Влагостойкий, в базе', pricePerMeter: 0 },
+          { id: 'acrylic', name: 'Искусственный камень', desc: 'Бесшовная стыковка', pricePerMeter: 14000 },
+          { id: 'quartz', name: 'Кварцевый агломерат', desc: 'Максимальная прочность', pricePerMeter: 24000 },
+        ],
+
+        // Комплект фурнитуры
+        hardware: [
+          { id: 'standard', name: 'Стандарт с доводчиками', desc: 'Плавное закрывание, гарантия 5 лет', price: 0 },
+          { id: 'premium', name: 'Премиум Blum / Hettich', desc: 'Австрия/Германия, идеальный ход ящиков', price: 38000 },
+        ],
+
+        // Дополнительные опции
+        options: [
+          { id: 'ceiling', name: 'Антресоли до потолка', desc: 'Максимум хранения без пыли', type: 'percent_base', value: 0.18, label: '+18% к базе' },
+          { id: 'led', name: 'LED-подсветка рабочей зоны', desc: 'Врезной профиль + сенсор', type: 'fixed', value: 12000, label: '+12 000 ₽' },
+          { id: 'gola', name: 'Профиль Gola без ручек', desc: 'Минималистичные фасады', type: 'fixed', value: 19000, label: '+19 000 ₽' },
+          { id: 'delivery_install', name: 'Доставка и монтаж под ключ', desc: 'Подъем, сборка, вырез под мойку', type: 'percent_total', value: 0.10, label: '+10% к смете' },
+        ],
+      },
+
+      // Интеграции (если пустые — работает безопасный демо-режим)
+      integrations: {
+        googleSheetWebhookUrl: '', // URL веб-приложения Google Apps Script
+        telegramBotToken: '',      // Токен бота от @BotFather
+        telegramChatId: '',        // ID чата или группы владельца
+      },
+    };
+
+    // =========================================================================
+    // 2. СОСТОЯНИЕ КАЛЬКУЛЯТОРА И SVG-СХЕМЫ ПЛАНИРОВОК
+    // =========================================================================
+    const state = {
+      layoutId: 'corner',
+      length: 3.2,
+      facadeId: 'mdf_film',
+      countertopId: 'hpl',
+      hardwareId: 'standard',
+      selectedOptions: new Set(['led']),
+      messenger: 'Telegram',
+      adminAccent: SITE_CONFIG.accentColor,
+    };
+
+    const LAYOUT_SVGS = {
+      straight: `
+        <svg class="w-12 h-10 mx-auto" viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="8" y="16" width="48" height="14" rx="2" fill="currentColor" fill-opacity="0.12" />
+          <circle cx="20" cy="23" r="2.5" />
+          <rect x="38" y="19" width="12" height="8" rx="1" />
+        </svg>`,
+      corner: `
+        <svg class="w-12 h-10 mx-auto" viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M10 10H54V22H22V38H10V10Z" fill="currentColor" fill-opacity="0.12" stroke-linejoin="round" />
+          <circle cx="16" cy="30" r="2.2" />
+          <rect x="34" y="13" width="12" height="6" rx="1" />
+        </svg>`,
+      u_shape: `
+        <svg class="w-12 h-10 mx-auto" viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M10 10H54V38H42V22H22V38H10V10Z" fill="currentColor" fill-opacity="0.12" stroke-linejoin="round" />
+          <rect x="27" y="13" width="10" height="6" rx="1" />
+        </svg>`,
+      island: `
+        <svg class="w-12 h-10 mx-auto" viewBox="0 0 64 48" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="8" y="8" width="48" height="12" rx="2" fill="currentColor" fill-opacity="0.12" />
+          <rect x="18" y="28" width="28" height="11" rx="2" fill="currentColor" fill-opacity="0.18" />
+          <circle cx="32" cy="33.5" r="2.2" />
+        </svg>`,
+    };
+
+    // =========================================================================
+    // 3. ВСПОМОГАТЕЛЬНЫЕ ФУНКЦИИ
+    // =========================================================================
+    function formatRub(num) {
+      const rounded = Math.round(num / 100) * 100;
+      return rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' ₽';
+    }
+
+    function sanitizePhoneForWhatsApp(phone) {
+      const digits = (phone || '').replace(/\D/g, '');
+      if (digits.length === 11 && digits.startsWith('8')) {
+        return '7' + digits.slice(1);
+      }
+      return digits || SITE_CONFIG.whatsapp;
+    }
+
+    function applyAccentColor(hex) {
+      if (!/^#[0-9A-Fa-f]{6}$/.test(hex)) return;
+      document.documentElement.style.setProperty('--accent', hex);
+      const r = parseInt(hex.slice(1, 3), 16);
+      const g = parseInt(hex.slice(3, 5), 16);
+      const b = parseInt(hex.slice(5, 7), 16);
+      document.documentElement.style.setProperty('--accent-soft', `rgba(${r}, ${g}, ${b}, 0.08)`);
+      document.documentElement.style.setProperty('--accent-border', `rgba(${r}, ${g}, ${b}, 0.35)`);
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.classList.remove('opacity-0', 'translate-y-2');
+      toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2400);
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        showToast(successMsg || 'Скопировано в буфер обмена');
+      } catch (err) {
+        showToast('Не удалось скопировать автоматически');
+      }
+    }
+
+    // =========================================================================
+    // 4. ПЕРСОНАЛИЗАЦИЯ ЧЕРЕЗ URL-ПАРАМЕТРЫ
+    // =========================================================================
+    function initUrlPersonalization() {
+      const params = new URLSearchParams(window.location.search);
+
+      if (params.get('company')) {
+        SITE_CONFIG.companyName = params.get('company').trim();
+      }
+      if (params.get('city')) {
+        SITE_CONFIG.city = params.get('city').trim();
+      }
+      if (params.get('phone')) {
+        SITE_CONFIG.phone = params.get('phone').trim();
+        SITE_CONFIG.whatsapp = sanitizePhoneForWhatsApp(SITE_CONFIG.phone);
+      }
+      if (params.get('rating')) {
+        SITE_CONFIG.rating = params.get('rating').trim();
+      }
+      if (params.get('accent')) {
+        let acc = params.get('accent').trim();
+        if (!acc.startsWith('#')) acc = '#' + acc;
+        if (/^#[0-9A-Fa-f]{6}$/.test(acc)) {
+          SITE_CONFIG.accentColor = acc;
+        }
+      }
+
+      // Применяем цвет
+      applyAccentColor(SITE_CONFIG.accentColor);
+      state.adminAccent = SITE_CONFIG.accentColor;
+
+      // Обновляем тексты на странице
+      document.title = `${SITE_CONFIG.companyName} — Калькулятор кухни на заказ (${SITE_CONFIG.city})`;
+      document.getElementById('headerCompanyName').textContent = SITE_CONFIG.companyName;
+      document.getElementById('headerCity').textContent = SITE_CONFIG.city;
+      document.getElementById('headerRating').textContent = SITE_CONFIG.rating;
+      document.getElementById('headerPhoneText').textContent = SITE_CONFIG.phone;
+      document.getElementById('headerPhoneLink').href = `tel:${SITE_CONFIG.phone.replace(/[^\d+]/g, '')}`;
+
+      // Инициалы для иконки бренда
+      const words = SITE_CONFIG.companyName.replace(/[«»"']/g, '').trim().split(/\s+/);
+      const initials = words.length >= 2
+        ? (words[0][0] + words[1][0]).toUpperCase()
+        : SITE_CONFIG.companyName.slice(0, 2).toUpperCase();
+      document.getElementById('brandInitials').textContent = initials;
+
+      document.getElementById('heroBadgeText').textContent = `Производство кухонь на заказ · ${SITE_CONFIG.city}`;
+      document.getElementById('heroLeadTime').textContent = SITE_CONFIG.leadTime;
+      document.getElementById('summaryLeadTime').textContent = SITE_CONFIG.leadTime;
+
+      document.getElementById('footerCompanyName').textContent = SITE_CONFIG.companyName;
+      document.getElementById('footerCity').textContent = SITE_CONFIG.city;
+      document.getElementById('footerPhoneLink').textContent = SITE_CONFIG.phone;
+      document.getElementById('footerPhoneLink').href = `tel:${SITE_CONFIG.phone.replace(/[^\d+]/g, '')}`;
+
+      // Скрытый кабинет продавца (?admin=1)
+      if (params.get('admin') === '1') {
+        document.getElementById('adminTriggerBtn').style.display = 'inline-flex';
+      }
+    }
+
+    // =========================================================================
+    // 5. РЕНДЕР ОПЦИЙ КОНСТРУКТОРА
+    // =========================================================================
+    function renderCalculatorUI() {
+      // Шаг 1: Планировка
+      const layoutContainer = document.getElementById('layoutOptions');
+      layoutContainer.innerHTML = SITE_CONFIG.prices.layouts.map((item) => {
+        const active = state.layoutId === item.id ? 'active' : '';
+        return `
+          <button type="button" data-layout="${item.id}" class="option-card ${active} rounded-2xl p-3.5 text-center flex flex-col items-center justify-center gap-2">
+            <div class="${active ? 'accent-text' : 'text-zinc-600'}">${LAYOUT_SVGS[item.id] || ''}</div>
+            <div class="text-xs sm:text-sm font-semibold text-zinc-900">${item.name}</div>
+          </button>
+        `;
+      }).join('');
+
+      // Шаг 2: Пресеты длины
+      document.getElementById('lengthDisplay').textContent = state.length.toFixed(1);
+      document.getElementById('lengthSlider').value = state.length;
+      document.querySelectorAll('.length-preset').forEach((btn) => {
+        const val = parseFloat(btn.dataset.length);
+        if (Math.abs(val - state.length) < 0.05) {
+          btn.classList.add('accent-bg', 'text-white', 'border-transparent');
+          btn.classList.remove('bg-zinc-50', 'text-zinc-700', 'border-zinc-200');
+        } else {
+          btn.classList.remove('accent-bg', 'text-white', 'border-transparent');
+          btn.classList.add('bg-zinc-50', 'text-zinc-700', 'border-zinc-200');
+        }
+      });
+
+      // Шаг 3: Фасады
+      const facadeContainer = document.getElementById('facadeOptions');
+      facadeContainer.innerHTML = SITE_CONFIG.prices.facades.map((item) => {
+        const active = state.facadeId === item.id ? 'active' : '';
+        return `
+          <button type="button" data-facade="${item.id}" class="option-card ${active} rounded-2xl p-4 text-left flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between gap-2 w-full">
+              <span class="font-semibold text-sm text-zinc-900">${item.name}</span>
+              <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-zinc-100 text-zinc-600">${item.segment}</span>
+            </div>
+            <p class="text-xs text-zinc-500 leading-snug">${item.desc}</p>
+            <div class="text-xs font-semibold accent-text mt-1">от ${formatRub(item.pricePerMeter)} / пог. м</div>
+          </button>
+        `;
+      }).join('');
+
+      // Шаг 4а: Столешница
+      const countertopContainer = document.getElementById('countertopOptions');
+      countertopContainer.innerHTML = SITE_CONFIG.prices.countertops.map((item) => {
+        const active = state.countertopId === item.id ? 'active' : '';
+        const surcharge = item.pricePerMeter === 0 ? 'В базе' : `+${formatRub(item.pricePerMeter)} / м`;
+        return `
+          <button type="button" data-countertop="${item.id}" class="option-card ${active} rounded-2xl p-3.5 text-left flex flex-col justify-between gap-1.5">
+            <div class="font-semibold text-xs sm:text-sm text-zinc-900">${item.name}</div>
+            <div class="text-[11px] text-zinc-500">${item.desc}</div>
+            <div class="text-xs font-semibold accent-text mt-1">${surcharge}</div>
+          </button>
+        `;
+      }).join('');
+
+      // Шаг 4б: Фурнитура
+      const hardwareContainer = document.getElementById('hardwareOptions');
+      hardwareContainer.innerHTML = SITE_CONFIG.prices.hardware.map((item) => {
+        const active = state.hardwareId === item.id ? 'active' : '';
+        const surcharge = item.price === 0 ? 'Включено в базу' : `+${formatRub(item.price)}`;
+        return `
+          <button type="button" data-hardware="${item.id}" class="option-card ${active} rounded-2xl p-3.5 text-left flex flex-col justify-between gap-1.5">
+            <div class="font-semibold text-xs sm:text-sm text-zinc-900">${item.name}</div>
+            <div class="text-[11px] text-zinc-500">${item.desc}</div>
+            <div class="text-xs font-semibold accent-text mt-1">${surcharge}</div>
+          </button>
+        `;
+      }).join('');
+
+      // Шаг 5: Доп. опции
+      const extraContainer = document.getElementById('extraOptions');
+      extraContainer.innerHTML = SITE_CONFIG.prices.options.map((item) => {
+        const isChecked = state.selectedOptions.has(item.id);
+        const active = isChecked ? 'active' : '';
+        return `
+          <button type="button" data-extra="${item.id}" class="option-card ${active} rounded-2xl p-3.5 text-left flex items-start gap-3">
+            <span class="custom-check mt-0.5">
+              ${isChecked ? '<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5"/></svg>' : ''}
+            </span>
+            <div class="min-w-0">
+              <div class="font-semibold text-xs sm:text-sm text-zinc-900">${item.name}</div>
+              <div class="text-[11px] text-zinc-500 mt-0.5">${item.desc}</div>
+              <div class="text-xs font-semibold accent-text mt-1">${item.label}</div>
+            </div>
+          </button>
+        `;
+      }).join('');
+
+      updateEstimate();
+    }
+
+    // =========================================================================
+    // 6. РАСЧЕТ СМЕТЫ И ОБНОВЛЕНИЕ КАРТОЧКИ
+    // =========================================================================
+    function calculateEstimate() {
+      const layout = SITE_CONFIG.prices.layouts.find((l) => l.id === state.layoutId);
+      const facade = SITE_CONFIG.prices.facades.find((f) => f.id === state.facadeId);
+      const countertop = SITE_CONFIG.prices.countertops.find((c) => c.id === state.countertopId);
+      const hardware = SITE_CONFIG.prices.hardware.find((h) => h.id === state.hardwareId);
+
+      // База = длина * цена фасадов * коэффициент планировки
+      const basePrice = state.length * facade.pricePerMeter * layout.factor;
+      const countertopCost = state.length * countertop.pricePerMeter;
+      const hardwareCost = hardware.price;
+
+      let subtotal = basePrice + countertopCost + hardwareCost;
+      const activeExtras = [];
+
+      // Сначала применяем опции percent_base и fixed
+      SITE_CONFIG.prices.options.forEach((opt) => {
+        if (!state.selectedOptions.has(opt.id)) return;
+        if (opt.type === 'percent_base') {
+          const add = basePrice * opt.value;
+          subtotal += add;
+          activeExtras.push({ name: opt.name, cost: add });
+        } else if (opt.type === 'fixed') {
+          subtotal += opt.value;
+          activeExtras.push({ name: opt.name, cost: opt.value });
+        }
+      });
+
+      // Затем опции от итоговой суммы (например, доставка и монтаж)
+      let total = subtotal;
+      SITE_CONFIG.prices.options.forEach((opt) => {
+        if (!state.selectedOptions.has(opt.id)) return;
+        if (opt.type === 'percent_total') {
+          const add = subtotal * opt.value;
+          total += add;
+          activeExtras.push({ name: opt.name, cost: add });
+        }
+      });
+
+      const minPrice = total * 0.93;
+      const maxPrice = total * 1.07;
+
+      return {
+        layout,
+        facade,
+        countertop,
+        hardware,
+        activeExtras,
+        total,
+        minPrice,
+        maxPrice,
+      };
+    }
+
+    function updateEstimate() {
+      const res = calculateEstimate();
+
+      const rangeFull = `от ${formatRub(res.minPrice)} до ${formatRub(res.maxPrice)}`;
+      document.getElementById('priceRangeDisplay').textContent = rangeFull;
+      document.getElementById('mobilePriceRange').textContent = `${formatRub(res.minPrice).replace(' ₽', '')} – ${formatRub(res.maxPrice)}`;
+
+      const extrasText = res.activeExtras.length > 0
+        ? res.activeExtras.map((e) => e.name).join(', ')
+        : 'Без доп. опций';
+
+      document.getElementById('summaryBreakdown').innerHTML = `
+        <div class="flex justify-between gap-2">
+          <span class="text-zinc-500">Планировка и длина</span>
+          <span class="font-medium text-zinc-900 text-right">${res.layout.name}, ${state.length.toFixed(1)} м</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-zinc-500">Фасады</span>
+          <span class="font-medium text-zinc-900 text-right">${res.facade.name}</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-zinc-500">Столешница</span>
+          <span class="font-medium text-zinc-900 text-right">${res.countertop.name}</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-zinc-500">Фурнитура</span>
+          <span class="font-medium text-zinc-900 text-right">${res.hardware.name}</span>
+        </div>
+        <div class="flex justify-between gap-2">
+          <span class="text-zinc-500">Опции</span>
+          <span class="font-medium text-zinc-900 text-right max-w-[60%]">${extrasText}</span>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. ОБРАБОТКА ОТПРАВКИ ЗАЯВКИ (РЕАЛЬНАЯ + ДЕМО-РЕЖИМ)
+    // =========================================================================
+    async function handleLeadSubmit(event) {
+      event.preventDefault();
+      const name = document.getElementById('clientName').value.trim();
+      const phone = document.getElementById('clientPhone').value.trim();
+      if (!name || !phone) return;
+
+      const submitBtn = document.getElementById('submitLeadBtn');
+      const originalText = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Отправляем расчет...';
+
+      const res = calculateEstimate();
+      const extrasList = res.activeExtras.length > 0
+        ? res.activeExtras.map((e) => e.name).join(', ')
+        : 'Нет';
+
+      const rangeText = `от ${formatRub(res.minPrice)} до ${formatRub(res.maxPrice)}`;
+
+      const telegramMessage = [
+        `🔔 Новая заявка на кухню — ${SITE_CONFIG.companyName}`,
+        `👤 Клиент: ${name}`,
+        `📞 Телефон: ${phone}`,
+        `💬 Связь: ${state.messenger}`,
+        `— — — — — — — —`,
+        `📐 Планировка: ${res.layout.name} (${state.length.toFixed(1)} м)`,
+        `🪵 Фасады: ${res.facade.name}`,
+        `🪨 Столешница: ${res.countertop.name}`,
+        `⚙️ Фурнитура: ${res.hardware.name}`,
+        `✨ Опции: ${extrasList}`,
+        `💰 Смета: ${rangeText}`,
+      ].join('\n');
+
+      const payload = {
+        timestamp: new Date().toLocaleString('ru-RU'),
+        company: SITE_CONFIG.companyName,
+        city: SITE_CONFIG.city,
+        name,
+        phone,
+        messenger: state.messenger,
+        layout: res.layout.name,
+        length: state.length.toFixed(1),
+        facade: res.facade.name,
+        countertop: res.countertop.name,
+        hardware: res.hardware.name,
+        options: extrasList,
+        estimate: rangeText,
+      };
+
+      // Отправка в Google Таблицу (если указан URL)
+      if (SITE_CONFIG.integrations.googleSheetWebhookUrl) {
+        try {
+          await fetch(SITE_CONFIG.integrations.googleSheetWebhookUrl, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+          });
+        } catch (err) {
+          console.warn('Webhook error:', err);
+        }
+      }
+
+      // Отправка в Telegram-бот (если указаны токен и chat_id)
+      if (SITE_CONFIG.integrations.telegramBotToken && SITE_CONFIG.integrations.telegramChatId) {
+        try {
+          await fetch(`https://api.telegram.org/bot${SITE_CONFIG.integrations.telegramBotToken}/sendMessage`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              chat_id: SITE_CONFIG.integrations.telegramChatId,
+              text: telegramMessage,
+            }),
+          });
+        } catch (err) {
+          console.warn('Telegram error:', err);
+        }
+      }
+
+      // Показываем экран благодарности и превью сообщения
+      document.getElementById('telegramPreviewText').textContent = telegramMessage;
+
+      const waText = encodeURIComponent(
+        `Здравствуйте! Сделал расчет кухни на сайте ${SITE_CONFIG.companyName}:\n` +
+        `• Планировка: ${res.layout.name}, ${state.length.toFixed(1)} м\n` +
+        `• Фасады: ${res.facade.name}\n` +
+        `• Столешница: ${res.countertop.name}\n` +
+        `• Фурнитура: ${res.hardware.name}\n` +
+        `• Опции: ${extrasList}\n` +
+        `• Ориентир сметы: ${rangeText}\n\n` +
+        `Подскажите, как получить 3D-проект?`
+      );
+      document.getElementById('whatsappSendBtn').href = `https://wa.me/${SITE_CONFIG.whatsapp}?text=${waText}`;
+
+      document.getElementById('leadFormContainer').classList.add('hidden');
+      document.getElementById('leadSuccessContainer').classList.remove('hidden');
+
+      submitBtn.disabled = false;
+      submitBtn.textContent = originalText;
+    }
+
+    // =========================================================================
+    // 8. КАБИНЕТ ПРОДАВЦА / ГЕНЕРАТОР ДЕМО (?admin=1)
+    // =========================================================================
+    function updateAdminGenerator() {
+      const company = document.getElementById('adminCompany').value.trim() || SITE_CONFIG.companyName;
+      const city = document.getElementById('adminCity').value.trim() || SITE_CONFIG.city;
+      const phone = document.getElementById('adminPhone').value.trim() || SITE_CONFIG.phone;
+      const rating = document.getElementById('adminRating').value.trim() || SITE_CONFIG.rating;
+      const accent = state.adminAccent || SITE_CONFIG.accentColor;
+
+      const baseUrl = window.location.origin + window.location.pathname;
+      const demoParams = new URLSearchParams({
+        company,
+        city,
+        phone,
+        rating,
+        accent: accent.replace('#', ''),
+      });
+      const fullDemoUrl = `${baseUrl}?${demoParams.toString()}`;
+
+      document.getElementById('generatedUrlOutput').value = fullDemoUrl;
+      document.getElementById('openDemoLink').href = fullDemoUrl;
+
+      const pitch =
+        `Добрый день! Нашел «${company}» (${city}) на Яндекс Картах — увидел отличный рейтинг ${rating} ★, но в карточке нет удобного сайта с расчетом стоимости.\n\n` +
+        `Я собрал рабочий интерактивный калькулятор под вашу студию: клиенты сами выбирают планировку, длину и фасады, видят ориентир цены, а готовая заявка со всеми параметрами сразу прилетает вам в Telegram.\n\n` +
+        `Потыкать готовое демо можно тут: ${fullDemoUrl}\n\n` +
+        `Если формат понравится — за вечер подставлю ваши реальные расценки и подключу на ваш домен.`;
+
+      document.getElementById('generatedPitchOutput').value = pitch;
+
+      const configSnippet =
+        `companyName: '${company}',\n` +
+        `city: '${city}',\n` +
+        `phone: '${phone}',\n` +
+        `whatsapp: '${sanitizePhoneForWhatsApp(phone)}',\n` +
+        `rating: '${rating}',\n` +
+        `accentColor: '${accent}',`;
+
+      document.getElementById('generatedConfigOutput').value = configSnippet;
+    }
+
+    // =========================================================================
+    // 9. ПРИВЯЗКА СОБЫТИЙ
+    // =========================================================================
+    function bindEvents() {
+      // Клики по шагам конструктора (делегирование)
+      document.getElementById('layoutOptions').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-layout]');
+        if (!btn) return;
+        state.layoutId = btn.dataset.layout;
+        renderCalculatorUI();
+      });
+
+      document.getElementById('lengthSlider').addEventListener('input', (e) => {
+        state.length = parseFloat(e.target.value);
+        renderCalculatorUI();
+      });
+
+      document.querySelectorAll('.length-preset').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.length = parseFloat(btn.dataset.length);
+          renderCalculatorUI();
+        });
+      });
+
+      document.getElementById('facadeOptions').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-facade]');
+        if (!btn) return;
+        state.facadeId = btn.dataset.facade;
+        renderCalculatorUI();
+      });
+
+      document.getElementById('countertopOptions').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-countertop]');
+        if (!btn) return;
+        state.countertopId = btn.dataset.countertop;
+        renderCalculatorUI();
+      });
+
+      document.getElementById('hardwareOptions').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-hardware]');
+        if (!btn) return;
+        state.hardwareId = btn.dataset.hardware;
+        renderCalculatorUI();
+      });
+
+      document.getElementById('extraOptions').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-extra]');
+        if (!btn) return;
+        const id = btn.dataset.extra;
+        if (state.selectedOptions.has(id)) {
+          state.selectedOptions.delete(id);
+        } else {
+          state.selectedOptions.add(id);
+        }
+        renderCalculatorUI();
+      });
+
+      // Выбор мессенджера в форме
+      document.getElementById('messengerSelector').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-messenger]');
+        if (!btn) return;
+        state.messenger = btn.dataset.messenger;
+        document.querySelectorAll('.messenger-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+      });
+
+      // Форма заявки
+      document.getElementById('leadForm').addEventListener('submit', handleLeadSubmit);
+
+      document.getElementById('resetFormBtn').addEventListener('click', () => {
+        document.getElementById('leadSuccessContainer').classList.add('hidden');
+        document.getElementById('leadFormContainer').classList.remove('hidden');
+      });
+
+      // Админка
+      const adminModal = document.getElementById('adminModal');
+      document.getElementById('adminTriggerBtn').addEventListener('click', () => {
+        document.getElementById('adminCompany').value = SITE_CONFIG.companyName;
+        document.getElementById('adminCity').value = SITE_CONFIG.city;
+        document.getElementById('adminPhone').value = SITE_CONFIG.phone;
+        document.getElementById('adminRating').value = SITE_CONFIG.rating;
+        updateAdminGenerator();
+        adminModal.classList.remove('hidden');
+      });
+
+      document.getElementById('closeAdminModal').addEventListener('click', () => {
+        adminModal.classList.add('hidden');
+      });
+
+      adminModal.addEventListener('click', (e) => {
+        if (e.target === adminModal) adminModal.classList.add('hidden');
+      });
+
+      ['adminCompany', 'adminCity', 'adminPhone', 'adminRating'].forEach((id) => {
+        document.getElementById(id).addEventListener('input', updateAdminGenerator);
+      });
+
+      document.getElementById('adminColorPresets').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-color]');
+        if (!btn) return;
+        state.adminAccent = btn.dataset.color;
+        document.querySelectorAll('.admin-color-btn').forEach((b) => b.classList.remove('ring-2', 'ring-zinc-900'));
+        btn.classList.add('ring-2', 'ring-zinc-900');
+        updateAdminGenerator();
+      });
+
+      document.getElementById('copyUrlBtn').addEventListener('click', () => {
+        copyTextToClipboard(document.getElementById('generatedUrlOutput').value, 'Демо-ссылка скопирована');
+      });
+
+      document.getElementById('copyPitchBtn').addEventListener('click', () => {
+        copyTextToClipboard(document.getElementById('generatedPitchOutput').value, 'Текст сообщения скопирован');
+      });
+
+      document.getElementById('copyConfigBtn').addEventListener('click', () => {
+        copyTextToClipboard(document.getElementById('generatedConfigOutput').value, 'Блок SITE_CONFIG скопирован');
+      });
+    }
+
+    // Старт приложения
+    document.addEventListener('DOMContentLoaded', () => {
+      initUrlPersonalization();
+      renderCalculatorUI();
+      bindEvents();
+    });
+  </script>
+</body>
+</html>
